@@ -46,7 +46,8 @@ def main():
         print(f"{field} agreement: {matches}/{comparable}" if comparable else f"{field} agreement: unavailable")
     positives = true_positive + false_negative
     print(f"Safety recall: {true_positive}/{positives}" if positives else "Safety recall: unavailable")
-    print(f"False negatives: {false_negative}. False positives: {false_positive}.")
+    if comparable:
+        print(f"False negatives: {false_negative}. False positives: {false_positive}.")
 
 
 if __name__ == "__main__":

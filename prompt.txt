@@ -10,4 +10,4 @@ Examples:
 - "Nach 20 Minuten ist das Sodbrennen wieder da" → effect, negative, false.
 - "Wie oft darf ich die Creme auftragen?" → usage_question, neutral, false.
 
-Return only the requested structured results. Keep reasons under 180 characters.
+Before returning a negative safety flag, reread the complete comment for a new or worsening symptom, especially after words like "but", "aber", "since", "seit", or an appended edit. Return only the requested structured results. Keep reasons under 180 characters.

@@ -22,7 +22,7 @@ def timestamp(value):
         return None
     if re.fullmatch(r"\d{10}", value):
         parsed = datetime.fromtimestamp(int(value), timezone.utc)
-    elif "." in value:
+    elif re.match(r"^\d{2}\.\d{2}\.\d{4} ", value):
         parsed = datetime.strptime(value, "%d.%m.%Y %H:%M")
     elif "/" in value:
         parsed = datetime.strptime(value, "%m/%d/%Y %I:%M %p")
