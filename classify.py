@@ -62,8 +62,10 @@ def request_labels(key, model, prompt, items):
             return validate(json.loads(choice["message"]["content"]), set(items))
         except HTTPError as exc:
             if exc.code == 429:
-                error = json.load(exc).get("error", {}).get("code")
-                if error == "insufficient_quota":
+                error = json.load(exc).get("error", {})
+                if error.get("code") == "credit_balance_exhausted":
+                    raise RuntimeError("OpenAI API credits are exhausted.") from None
+                if "insufficient_quota" in (error.get("type"), error.get("code")):
                     raise RuntimeError("OpenAI project has insufficient API quota.") from None
             if exc.code not in {429, 500, 502, 503, 504} or attempt == 3:
                 raise RuntimeError(f"OpenAI request failed (HTTP {exc.code}).") from None
