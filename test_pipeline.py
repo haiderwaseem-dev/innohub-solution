@@ -3,8 +3,10 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from direct import ROOT, pending, save
+from gemini_classifier import Stats, classify_pending, validate as validate_response
 from ingest import load
 from report import publish
 from research import validate
@@ -18,6 +20,42 @@ class TestPipeline(unittest.TestCase):
         self.first = ROOT / "data/delivery_1"
         self.second = ROOT / "data/delivery_2"
         self.labels = ROOT / "data/direct_labels.json"
+
+    def test_gemini_checkpoint_and_replay(self):
+        load(self.db, self.first)
+        load(self.db, self.second)
+        save(self.db, self.labels)
+        with self.db:
+            self.db.execute("UPDATE comments SET comment_text = ? WHERE comment_id = 'CM000276'",
+                            ("My mouth felt parched after the dose.",))
+        label = {"id": "1", "topic": "side_effect", "sentiment": "negative",
+                 "side_effect_flag": True, "reason": "Reports dry mouth after taking the dose."}
+        with patch("gemini_classifier.Gemini") as client:
+            service = client.return_value.__enter__.return_value
+
+            def response(batch, stats):
+                self.assertEqual(batch, [("CM000276", "My mouth felt parched after the dose.")])
+                stats.calls += 1
+                return [(batch[0], label)]
+
+            service.classify.side_effect = response
+            stats = Stats()
+            classify_pending(self.db, stats)
+            self.assertEqual(stats, Stats(calls=1, succeeded=1))
+            service.classify.assert_called_once()
+            replay = Stats()
+            classify_pending(self.db, replay)
+            self.assertEqual(replay, Stats())
+            client.assert_called_once()
+        self.assertEqual(validate(self.db), 3417)
+
+    def test_gemini_response_validation(self):
+        label = {"id": "1", "topic": "side_effect", "sentiment": "negative",
+                 "side_effect_flag": True, "reason": "Reports nausea after use."}
+        self.assertEqual(validate_response({"results": [label]}, {"1"}), [label])
+        for field, value in [("id", "2"), ("side_effect_flag", 1), ("topic", "other"), ("reason", "")]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate_response({"results": [{**label, field: value}]}, {"1"})
 
     def test_rebuild_and_replay(self):
         load(self.db, self.first)

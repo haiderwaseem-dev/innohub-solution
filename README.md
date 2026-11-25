@@ -1,16 +1,18 @@
 # Campaign Comment Insights
 
-A Python and SQLite pipeline for the WEFRA LIFE Innovation Hub case. The fictional German and English comments came from the two CSV deliveries supplied in the case archive. The project imports those exports, enriches ingredients with openFDA reaction counts, and publishes classifications written directly by Codex.
+A Python and SQLite pipeline for the WEFRA LIFE Innovation Hub case. The fictional German and English comments came from the two CSV deliveries supplied in the case archive. The project imports those exports, enriches ingredients with openFDA reaction counts, and uses Gemini for new or changed comment text. The delivered dataset retains its previously verified Codex labels.
 
 ## Run it
 
-Use Python 3.10 or later. The tools use the standard library and classification runs within the Codex conversation. From this project directory, run the following commands to rebuild the delivered results.
+Use Python 3.10 or later. Install the [Google Gen AI SDK](https://googleapis.github.io/python-genai/) with `python -m pip install -r requirements.txt`. Set `GEMINI_API_KEY` in the ignored project-local `.env`. Optionally set `GEMINI_MODEL` there. The default is `gemini-3.1-flash-lite`. Use a project with free-tier access and billing disabled. The pipeline does not modify billing.
+
+To rebuild the delivered results from their saved label checkpoint, run the following.
 
 For a fresh run, process the deliveries in order.
 
 ```powershell
-python main.py data/delivery_1
-python main.py data/delivery_2
+python main.py data/delivery_1 --ingest-only
+python main.py data/delivery_2 --ingest-only
 python direct.py save data/direct_labels.json
 python research.py
 ```
@@ -18,6 +20,14 @@ python research.py
 Open `output/index.html` for the review queue and openFDA comparison, or `output/research_results.html` for charts and evaluation. The database is `campaigns.sqlite3`. The five-field case export is `output/classified_comments.csv`. The enriched export `output/classified_comments_full.csv` adds original and normalized comment text, source and linked post IDs, campaign and product IDs and names, platform, author, timestamps and likes. Original text is resolved from the source CSVs under `data/`. The concise report is `output/research_report.md`.
 
 Pass a future delivery folder to `main.py`. A later folder may omit parent tables already loaded. Use `--skip-fda` for cached results or `--refresh-fda` to fetch updated results. A standard run fetches missing openFDA results and caches successful queries. A failed request preserves existing data. The earlier API-based implementation is saved on the local `backup/openai-api` branch.
+
+Run `python gemini_classifier.py check` for a model lookup and `python gemini_classifier.py pilot` for a separate 20-comment run. The pilot writes its labels and reference comparison to `output/` without replacing the database labels. Use [AI Studio rate limits](https://aistudio.google.com/rate-limit) to check your project's quota and current usage. The model lookup checks access and does not expose the project's quota balance.
+
+The verified run used one model lookup and two generation attempts to return 20 valid pilot labels. The pilot matched all three labels for 19 comparable reference comments and flagged all three reference safety cases. The other sample comment had been edited after reference labelling. Delivery 1 and both delivery 2 replays made zero generation calls because all 3,417 usable comments had valid saved labels. Use `python gemini_classifier.py pilot-report` to regenerate pilot metrics from the saved responses without an API call.
+
+On a normal delivery run the classifier sends up to 20 pending comments per generation request, pacing requests at five per minute by default. Adjust with `--gemini-rpm` to match the project's limits. Temporary errors get bounded exponential retries with quota delays respected. Daily quota errors stop the run, and each validated batch is committed before the next request. Rerun the same delivery after quota resets to resume. The printed summary counts generation attempts, saved labels, comments in a failed batch, and pending comments. Existing labels are reused on unchanged text.
+
+The case brief describes these exports as fictional and specifically lists Gemini's free tier as an acceptable option. The integration sends batch-local identifiers and text with handles, URLs, emails and international phone patterns redacted. It omits database IDs, author metadata and campaign metadata. Review future datasets for additional identifying details and confirm their cloud-processing permissions separately. [Gemini API terms](https://ai.google.dev/gemini-api/terms)
 
 ## Database
 
@@ -49,7 +59,7 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 
 ## Classification and review
 
-- Codex in this conversation read and judged the comments directly. A more specific model identity was unavailable. The criteria in `prompt.txt` prioritize possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
+- Codex in this conversation read and judged the existing comments directly. A more specific model identity was unavailable. Gemini uses the same criteria in `prompt.txt` and must return exactly one valid structured label per batch-local input ID. Both workflows prioritize possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
 - `python direct.py batch output/batch.csv --limit 75` retrieves pending texts. Read each full text and record a JSON array of rows in the shape `[comment_id, exact_text, topic, sentiment, side_effect_flag, reason]` using JSON Booleans. Save each reviewed batch with `python direct.py save output/batch-labels.json`, then retrieve the next batch. Identical normalized text shares a label. The review also used compact displays for highly repetitive variants, showing individual discourse prefixes and endings alongside the shared wording. All symptom details and substantive edits remained visible. Some grouped checkpoints covered more than 100 linked IDs. Codex chose the labels and reasons. Python verified source text, labels and Booleans, then wrote each batch transactionally.
 - A changed normalized text invalidates its previous model label inside the import transaction. Updates only to metadata preserve the label. The case checkpoint in `data/direct_labels.json` represents the supplied final versions. For new deliveries, use the pending-text workflow above.
 - Pending and missing-text comments enter the review queue without contributing to the count of model-flagged side effects. The CSV excludes pending rows and explicitly describes the missing-text rows using `other`, `neutral` and `false` as placeholders. The report shows classification coverage and flags an incomplete run.
@@ -57,7 +67,7 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 
 ## Verification and bonus evaluation
 
-Run `python -m unittest -v` to verify direct-label import, stale-text rejection and delivery replay. Run `python research.py` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
+Run `python -m unittest -v` to verify direct-label import, stale-text rejection, delivery replay, Gemini response validation and checkpointing. Run `python research.py` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
 
 Run `python evaluate.py` to compare with the supplied reference sample. It prints agreement, side-effect recall and reasons for any disagreements. One of the 20 sample comments was edited in delivery 2 and is excluded from the comparison. The labelled file was present in the workspace, so the comparison is descriptive. Direct labels may vary on another run, especially for ambiguous sarcasm or missing context.
 

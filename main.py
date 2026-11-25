@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from fda import refresh
+from gemini_classifier import Stats, classify_pending
 from ingest import load
 from report import publish
 
@@ -20,9 +21,13 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "output")
     parser.add_argument("--skip-fda", action="store_true", help="Use cached FDA results only")
     parser.add_argument("--refresh-fda", action="store_true", help="Refresh cached FDA results")
+    parser.add_argument("--ingest-only", action="store_true", help="Import and report without Gemini")
+    parser.add_argument("--gemini-rpm", type=int, default=5, help="Maximum Gemini requests per minute")
     args = parser.parse_args()
     if args.skip_fda and args.refresh_fda:
         parser.error("--skip-fda and --refresh-fda are mutually exclusive")
+    if args.gemini_rpm < 1:
+        parser.error("--gemini-rpm must be positive")
     try:
         with closing(sqlite3.connect(args.db, timeout=30)) as db:
             db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
@@ -34,6 +39,13 @@ def main():
                     warnings = refresh(db, args.refresh_fda)
                     for warning in warnings:
                         print(warning, file=sys.stderr)
+                if not args.ingest_only:
+                    stats = Stats()
+                    try:
+                        classify_pending(db, stats, args.gemini_rpm)
+                    finally:
+                        print(f"Gemini generation calls: {stats.calls}; saved: {stats.succeeded}; "
+                              f"failed: {stats.failed}; remaining: {stats.remaining}", flush=True)
             finally:
                 publish(db, args.output)
             print(f"Report written to {args.output / 'index.html'}")
