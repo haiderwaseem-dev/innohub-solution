@@ -6,7 +6,6 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from classify import analyse
 from fda import refresh
 from ingest import load
 from report import publish
@@ -19,7 +18,6 @@ def main():
     parser.add_argument("delivery", type=Path)
     parser.add_argument("--db", type=Path, default=ROOT / "campaigns.sqlite3")
     parser.add_argument("--output", type=Path, default=ROOT / "output")
-    parser.add_argument("--ingest-only", action="store_true", help="Publish a preview with pending labels")
     parser.add_argument("--skip-fda", action="store_true", help="Use cached FDA results only")
     parser.add_argument("--refresh-fda", action="store_true", help="Refresh cached FDA results")
     args = parser.parse_args()
@@ -36,8 +34,6 @@ def main():
                     warnings = refresh(db, args.refresh_fda)
                     for warning in warnings:
                         print(warning, file=sys.stderr)
-                if not args.ingest_only:
-                    print(f"New model labels {analyse(db, ROOT)}")
             finally:
                 publish(db, args.output)
             print(f"Report written to {args.output / 'index.html'}")

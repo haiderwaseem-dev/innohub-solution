@@ -1,6 +1,6 @@
 # AI log
 
-I used OpenAI Codex to inspect the exports, implement the Python pipeline, and write and run the verification checks. The application uses the OpenAI API for classification when configured. The repository tests use a model test double.
+OpenAI Codex inspected the exports, wrote the pipeline and verification checks, and directly classified the comments in the conversation. The previous API implementation is preserved in the backup branch.
 
 | What needed correction | How it was noticed and corrected |
 | --- | --- |

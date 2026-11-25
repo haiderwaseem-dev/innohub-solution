@@ -1,21 +1,23 @@
 # Campaign Comment Insights
 
-A Python and SQLite pipeline for the WEFRA LIFE Innovation Hub case. It imports successive social-media exports, enriches products with openFDA reaction counts, classifies German and English comments with OpenAI, and publishes a local HTML report and CSV.
+A Python and SQLite pipeline for the WEFRA LIFE Innovation Hub case. The fictional German and English comments came from the two CSV deliveries supplied in the case archive. The project imports those exports, enriches ingredients with openFDA reaction counts, and publishes classifications written directly by Codex.
 
 ## Run it
 
-Use Python 3.10 or later. Everything runs on the standard library. From this project directory, set `OPENAI_API_KEY` in your environment or create a local `.env` file containing `OPENAI_API_KEY=your-key`. The repository ignores that file. The default model is `gpt-4o-mini-2024-07-18`. Set `OPENAI_MODEL` to a compatible model if needed.
+Use Python 3.10 or later. The tools use the standard library and classification runs within the Codex conversation. From this project directory, run the following commands to rebuild the delivered results.
 
 For a fresh run, process the deliveries in order.
 
 ```powershell
 python main.py data/delivery_1
 python main.py data/delivery_2
+python direct.py save data/direct_labels.json
+python research.py
 ```
 
-Open `output/index.html` in a browser. The report links to `output/classified_comments.csv`, which has the five fields requested in the brief. The database is `campaigns.sqlite3`. When importing a future delivery, pass its folder as the only positional argument. The first import requires the parent CSVs. A later folder may omit parent tables that are already loaded.
+Open `output/index.html` for the review queue and openFDA comparison, or `output/research_results.html` for charts and evaluation. The database is `campaigns.sqlite3`. The five-field case export is `output/classified_comments.csv`. The enriched export `output/classified_comments_full.csv` adds original and normalized comment text, source and linked post IDs, campaign and product IDs and names, platform, author, timestamps and likes. Original text is resolved from the source CSVs under `data/`. The concise report is `output/research_report.md`.
 
-Use `--ingest-only` to build a preview without a model call. Use `--skip-fda` to use cached results without network access or `--refresh-fda` to fetch updated data. A standard run fetches missing openFDA results and caches successful queries. If a request fails, the pipeline reports the error and preserves existing data. Rerun the same command to resume labelling after an interruption. Successful model batches are already saved.
+Pass a future delivery folder to `main.py`. A later folder may omit parent tables already loaded. Use `--skip-fda` for cached results or `--refresh-fda` to fetch updated results. A standard run fetches missing openFDA results and caches successful queries. A failed request preserves existing data. The earlier API-based implementation is saved on the local `backup/openai-api` branch.
 
 ## Database
 
@@ -47,15 +49,16 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 
 ## Classification and review
 
-- The model receives only the comment ID and normalized text. The prompt is in `prompt.txt`. It prioritizes possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
-- The classifier validates IDs, allowed labels and data types. If either safety field signals a possible adverse effect, both the topic and flag are set accordingly. A changed normalized text invalidates its previous model label inside the import transaction. Updates only to metadata preserve the label.
+- Codex in this conversation read and judged the comments directly. A more specific model identity was unavailable. The criteria in `prompt.txt` prioritize possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
+- `python direct.py batch output/batch.csv --limit 75` retrieves pending texts. Read each full text and record a JSON array of rows in the shape `[comment_id, exact_text, topic, sentiment, side_effect_flag, reason]` using JSON Booleans. Save each reviewed batch with `python direct.py save output/batch-labels.json`, then retrieve the next batch. Identical normalized text shares a label. The review also used compact displays for highly repetitive variants, showing individual discourse prefixes and endings alongside the shared wording. All symptom details and substantive edits remained visible. Some grouped checkpoints covered more than 100 linked IDs. Codex chose the labels and reasons. Python verified source text, labels and Booleans, then wrote each batch transactionally.
+- A changed normalized text invalidates its previous model label inside the import transaction. Updates only to metadata preserve the label. The case checkpoint in `data/direct_labels.json` represents the supplied final versions. For new deliveries, use the pending-text workflow above.
 - Pending and missing-text comments enter the review queue without contributing to the count of model-flagged side effects. The CSV excludes pending rows and explicitly describes the missing-text rows using `other`, `neutral` and `false` as placeholders. The report shows classification coverage and flags an incomplete run.
 - OpenFDA aggregates `patient.reaction.reactionmeddrapt.exact` for reports matching `patient.drug.openfda.substance_name.exact`. Strip the strengths and search both diphenhydramine and diphenhydramine hydrochloride for the HCl label. The report shows the top ten terms, their counts and the FDA dataset date. Reports may list multiple drugs and reactions and cannot establish causation or incidence. [openFDA documentation](https://open.fda.gov/apis/drug/event/)
 
 ## Verification and bonus evaluation
 
-Run `python -m unittest -v` to exercise both deliveries with a test double for OpenAI. The test verifies that edits invalidate old labels, replay makes zero further model requests, orphan comments survive, foreign keys hold and the CSV has the requested columns.
+Run `python -m unittest -v` to verify direct-label import, stale-text rejection and delivery replay. Run `python research.py` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
 
-Run `python evaluate.py` after live classification to compare results against the supplied reference sample. It prints topic, sentiment and flag agreement, side-effect recall and the reason for each disagreement. It reports any edited or unavailable sample rows separately so they cannot distort the score.
+Run `python evaluate.py` to compare with the supplied reference sample. It prints agreement, side-effect recall and reasons for any disagreements. One of the 20 sample comments was edited in delivery 2 and is excluded from the comparison. The labelled file was present in the workspace, so the comparison is descriptive. Direct labels may vary on another run, especially for ambiguous sarcasm or missing context.
 
 With more time I would have a human reviewer label a larger sample enriched for ambiguous safety signals, add a separate recall-focused pass over model negatives, track adjudication decisions, and retain full version and model provenance. The brief prioritizes recall. Measuring it on more cases and reviewing borderline negatives would help quantify and reduce misses.
