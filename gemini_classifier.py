@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import time
@@ -59,10 +60,10 @@ def settings():
             name, separator, value = line.partition("=")
             if separator and name.strip() in {"GEMINI_API_KEY", "GEMINI_MODEL"}:
                 values[name.strip()] = value.strip().strip("\"'")
-    key = values.get("GEMINI_API_KEY")
+    key = values.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("Set GEMINI_API_KEY in the project .env file for pending comments.")
-    return key, values.get("GEMINI_MODEL") or DEFAULT_MODEL
+    return key, values.get("GEMINI_MODEL") or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
 
 
 def validate(payload, ids):
@@ -186,7 +187,7 @@ def classify_pending(db, stats, rpm=5):
                             SELECT comment_id, ?, ?, ?, ?, ? FROM comments
                             WHERE comment_id = ? AND comment_text = ?
                             ON CONFLICT(comment_id) DO NOTHING
-                        """, (digest(text), item["topic"], item["sentiment"], item["side_effect_flag"],
+                        """, (digest(text), item["topic"], item["sentiment"], int(item["side_effect_flag"]),
                               item["reason"].strip(), comment_id, text))
                         stats.succeeded += cursor.rowcount
             except RuntimeError:

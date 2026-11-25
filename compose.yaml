@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: innohub
+      POSTGRES_USER: innohub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-innohub-local}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "innohub", "-d", "innohub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: .
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: innohub
+      PGUSER: innohub
+      PGPASSWORD: ${POSTGRES_PASSWORD:-innohub-local}
+      DATABASE_URL: "dbname=innohub"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    command: ["python", "-u", "watch.py", "/incoming", "--output", "/reports", "--bootstrap-case"]
+    volumes:
+      - ./incoming:/incoming:ro
+      - ./docker-output:/reports
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; raise SystemExit(not Path('/reports/index.html').is_file())"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  dashboard:
+    image: python:3.13-slim
+    depends_on:
+      worker:
+        condition: service_healthy
+    command: ["python", "-m", "http.server", "8000", "--directory", "/reports"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./docker-output:/reports:ro
+
+volumes:
+  postgres_data:

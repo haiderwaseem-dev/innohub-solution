@@ -115,7 +115,7 @@ def load(db, directory):
                     condition = (
                         " WHERE coalesce(excluded.edited_at, '') >= coalesce(comments.edited_at, '')"
                         " AND (coalesce(excluded.edited_at, '') > coalesce(comments.edited_at, '')"
-                        " OR excluded.comment_text IS comments.comment_text"
+                        " OR excluded.comment_text IS NOT DISTINCT FROM comments.comment_text"
                         " OR excluded.edited_at IS NULL)"
                     )
                 fields = ", ".join(row)

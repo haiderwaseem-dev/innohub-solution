@@ -1,0 +1,8 @@
+.env
+.git
+output/
+docker-output/
+incoming/
+*.sqlite3*
+__pycache__/
+.venv/

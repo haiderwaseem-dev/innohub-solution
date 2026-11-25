@@ -58,7 +58,7 @@ def publish(db, output):
         writer.writerows(db.execute("""
             SELECT c.comment_id,
                 coalesce(a.topic, 'other'), coalesce(a.sentiment, 'neutral'),
-                CASE WHEN a.side_effect_flag THEN 'true' ELSE 'false' END,
+                CASE WHEN a.side_effect_flag = 1 THEN 'true' ELSE 'false' END,
                 coalesce(a.reason, 'Source text missing. Requires human review.')
             FROM comments c LEFT JOIN classifications a USING (comment_id)
             WHERE a.comment_id IS NOT NULL OR c.comment_text IS NULL
@@ -98,7 +98,7 @@ def publish(db, output):
 
     review = db.execute("""
         SELECT c.comment_id,
-               CASE WHEN a.side_effect_flag THEN 'Possible side effect'
+               CASE WHEN a.side_effect_flag = 1 THEN 'Possible side effect'
                     WHEN c.comment_text IS NULL THEN 'Missing text'
                     ELSE 'Awaiting model' END,
                c.source_post_id || CASE WHEN c.post_id IS NULL THEN ' (unlinked)' ELSE '' END,

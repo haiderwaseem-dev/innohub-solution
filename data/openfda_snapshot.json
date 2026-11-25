@@ -1,0 +1,204 @@
+{
+  "queries": [
+    [
+      "calcium carbonate",
+      "patient.drug.openfda.substance_name.exact:\"CALCIUM CARBONATE\"",
+      "2026-11-25T18:32:02.381320+00:00",
+      "2026-10-28"
+    ],
+    [
+      "diphenhydramine hcl",
+      "patient.drug.openfda.substance_name.exact:\"DIPHENHYDRAMINE\" OR patient.drug.openfda.substance_name.exact:\"DIPHENHYDRAMINE HYDROCHLORIDE\"",
+      "2026-11-25T18:32:03.586362+00:00",
+      "2026-10-28"
+    ],
+    [
+      "hydrocortisone",
+      "patient.drug.openfda.substance_name.exact:\"HYDROCORTISONE\"",
+      "2026-11-25T18:32:04.756813+00:00",
+      "2026-10-28"
+    ]
+  ],
+  "reactions": [
+    [
+      "calcium carbonate",
+      1,
+      "FATIGUE",
+      32126
+    ],
+    [
+      "calcium carbonate",
+      2,
+      "DRUG INEFFECTIVE",
+      31954
+    ],
+    [
+      "calcium carbonate",
+      3,
+      "PAIN",
+      28761
+    ],
+    [
+      "calcium carbonate",
+      4,
+      "NAUSEA",
+      24126
+    ],
+    [
+      "calcium carbonate",
+      5,
+      "ARTHRALGIA",
+      23936
+    ],
+    [
+      "calcium carbonate",
+      6,
+      "OFF LABEL USE",
+      22846
+    ],
+    [
+      "calcium carbonate",
+      7,
+      "DIARRHOEA",
+      21528
+    ],
+    [
+      "calcium carbonate",
+      8,
+      "HEADACHE",
+      20228
+    ],
+    [
+      "calcium carbonate",
+      9,
+      "DYSPNOEA",
+      19370
+    ],
+    [
+      "calcium carbonate",
+      10,
+      "RHEUMATOID ARTHRITIS",
+      18912
+    ],
+    [
+      "diphenhydramine hcl",
+      1,
+      "OFF LABEL USE",
+      33773
+    ],
+    [
+      "diphenhydramine hcl",
+      2,
+      "FATIGUE",
+      32720
+    ],
+    [
+      "diphenhydramine hcl",
+      3,
+      "DRUG INEFFECTIVE",
+      29686
+    ],
+    [
+      "diphenhydramine hcl",
+      4,
+      "NAUSEA",
+      29073
+    ],
+    [
+      "diphenhydramine hcl",
+      5,
+      "PAIN",
+      26681
+    ],
+    [
+      "diphenhydramine hcl",
+      6,
+      "HEADACHE",
+      26238
+    ],
+    [
+      "diphenhydramine hcl",
+      7,
+      "DYSPNOEA",
+      23587
+    ],
+    [
+      "diphenhydramine hcl",
+      8,
+      "TOXICITY TO VARIOUS AGENTS",
+      22068
+    ],
+    [
+      "diphenhydramine hcl",
+      9,
+      "DIARRHOEA",
+      21343
+    ],
+    [
+      "diphenhydramine hcl",
+      10,
+      "VOMITING",
+      21215
+    ],
+    [
+      "hydrocortisone",
+      1,
+      "OFF LABEL USE",
+      13803
+    ],
+    [
+      "hydrocortisone",
+      2,
+      "DRUG INEFFECTIVE",
+      13277
+    ],
+    [
+      "hydrocortisone",
+      3,
+      "FATIGUE",
+      11965
+    ],
+    [
+      "hydrocortisone",
+      4,
+      "PAIN",
+      10271
+    ],
+    [
+      "hydrocortisone",
+      5,
+      "ARTHRALGIA",
+      9209
+    ],
+    [
+      "hydrocortisone",
+      6,
+      "NAUSEA",
+      9042
+    ],
+    [
+      "hydrocortisone",
+      7,
+      "RASH",
+      8532
+    ],
+    [
+      "hydrocortisone",
+      8,
+      "CONDITION AGGRAVATED",
+      8398
+    ],
+    [
+      "hydrocortisone",
+      9,
+      "DIARRHOEA",
+      8355
+    ],
+    [
+      "hydrocortisone",
+      10,
+      "HEADACHE",
+      8148
+    ]
+  ]
+}

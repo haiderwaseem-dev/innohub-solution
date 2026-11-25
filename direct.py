@@ -46,7 +46,7 @@ def save(db, path):
                 INSERT INTO classifications
                 SELECT comment_id, ?, ?, ?, ?, ? FROM comments WHERE comment_text=?
                 ON CONFLICT (comment_id) DO NOTHING
-            """, (digest, topic, sentiment, flag, reason.strip(), text))
+            """, (digest, topic, sentiment, int(flag), reason.strip(), text))
             count += result.rowcount
     return count
 

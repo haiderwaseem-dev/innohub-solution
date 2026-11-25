@@ -65,6 +65,26 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 - Pending and missing-text comments enter the review queue without contributing to the count of model-flagged side effects. The CSV excludes pending rows and explicitly describes the missing-text rows using `other`, `neutral` and `false` as placeholders. The report shows classification coverage and flags an incomplete run.
 - OpenFDA aggregates `patient.reaction.reactionmeddrapt.exact` for reports matching `patient.drug.openfda.substance_name.exact`. Strip the strengths and search both diphenhydramine and diphenhydramine hydrochloride for the HCl label. The report shows the top ten terms, their counts and the FDA dataset date. Reports may list multiple drugs and reactions and cannot establish causation or incidence. [openFDA documentation](https://open.fda.gov/apis/drug/event/)
 
+## Bonus B · Watch for new deliveries
+
+Run `python watch.py incoming` from the project folder and leave it running. It uses the same database and outputs as `main.py`. On a fresh checkout, add `--bootstrap-case` to restore both supplied deliveries, the saved labels and the cached openFDA counts before watching.
+
+Copy each complete delivery to a staging folder, then move the folder into `incoming/` on the same filesystem. The watcher scans every five seconds and waits until two consecutive scans see the same CSV contents. It records a successful folder and content fingerprint in the database. A restart skips completed folders and resumes any interrupted ones. If processing fails, the watcher retries after five minutes. Successful Gemini batches are already checkpointed. Use one watcher per database.
+
+```powershell
+python watch.py incoming --bootstrap-case
+```
+
+I chose a polling watcher so the same command works on Windows and against a Docker bind mount without a separate automation service.
+
+## Bonus C · Docker Compose with PostgreSQL
+
+From the project folder, run `docker compose up` with Docker Engine and the Compose plugin available. Open [the local dashboard](http://127.0.0.1:8000). The worker bootstraps PostgreSQL 18 with the case data, saved classifications and openFDA snapshot. It then watches `incoming/` and publishes the dashboard and five-column CSV to `docker-output/`. The PostgreSQL named volume stores records and watcher receipts between restarts. The database is reachable only on the Compose network. Use `docker compose down` to stop the stack and keep its records.
+
+Compose reads `GEMINI_API_KEY` and optional `GEMINI_MODEL` from the project `.env` for future unclassified text. The included case can start from its saved data without Gemini calls. You can set `POSTGRES_PASSWORD` before first startup to override the local demo password.
+
+The worker, PostgreSQL schema, dataset bootstrap, watcher and report generation were exercised against a real PostgreSQL 18 instance. Docker Engine and Compose were unavailable on the verification host, so the container startup itself was not exercised there.
+
 ## Verification and bonus evaluation
 
 [Bonus A report](BONUS_A.md) records the separate Gemini benchmark on all 20 reference texts, with agreement by field, safety errors and sample limitations.
