@@ -1,6 +1,6 @@
 # AI log
 
-OpenAI Codex inspected the exports, wrote the pipeline and verification checks, and directly classified the comments in the conversation. The previous API implementation is preserved in the backup branch.
+OpenAI Codex inspected the exports, wrote the pipeline and verification checks, and directly classified the comments in the conversation. Google Gemini 3.1 Flash-Lite classified the separate 20-comment pilot and is configured for new or edited comments. The previous OpenAI API implementation is preserved on the backup branch.
 
 | What needed correction | How it was noticed and corrected |
 | --- | --- |
