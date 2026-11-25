@@ -67,6 +67,8 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 
 ## Verification and bonus evaluation
 
+[Bonus A report](BONUS_A.md) records the separate Gemini benchmark on all 20 reference texts, with agreement by field, safety errors and sample limitations.
+
 Run `python -m unittest -v` to verify direct-label import, stale-text rejection, delivery replay, Gemini response validation and checkpointing. Run `python research.py` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
 
 Run `python evaluate.py` to compare with the supplied reference sample. It prints agreement, side-effect recall and reasons for any disagreements. One of the 20 sample comments was edited in delivery 2 and is excluded from the comparison. The labelled file was present in the workspace, so the comparison is descriptive. Direct labels may vary on another run, especially for ambiguous sarcasm or missing context.

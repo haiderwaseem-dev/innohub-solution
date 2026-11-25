@@ -216,7 +216,18 @@ def pilot_report(path):
         "safety_hits": sum(item["side_effect_flag"] for item in positives),
         "reference_safety_positives": len(positives),
     }
-    (path.parent / "gemini_pilot_evaluation.json").write_text(
+    metrics["false_negatives"] = len(positives) - metrics["safety_hits"]
+    metrics["false_positives"] = sum(
+        gold["side_effect_flag"] == "false" and item["side_effect_flag"] for gold, item in comparable
+    )
+    fields = ("topic", "sentiment", "side_effect_flag")
+    metrics["disagreements"] = [
+        {"comment_id": item["id"], "field": field, "reference": gold[field],
+         "prediction": item[field], "reason": item["reason"]}
+        for gold, item in comparable for field in fields
+        if gold[field] != (str(item[field]).lower() if field == "side_effect_flag" else item[field])
+    ]
+    path.with_name(path.stem + "_evaluation.json").write_text(
         json.dumps(metrics, indent=2), encoding="utf-8"
     )
     print(f"Gemini pilot evaluation: {metrics}")
@@ -226,11 +237,12 @@ def main():
     import csv
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("check", "pilot", "pilot-report"))
+    parser.add_argument("mode", choices=("check", "pilot", "pilot-report", "benchmark", "benchmark-report"))
     args = parser.parse_args()
     stats = Stats()
-    path = ROOT / "output/gemini_pilot.json"
-    if args.mode == "pilot-report":
+    name = "gemini_benchmark" if args.mode.startswith("benchmark") else "gemini_pilot"
+    path = ROOT / "output" / f"{name}.json"
+    if args.mode.endswith("-report"):
         pilot_report(path)
         return 0
     try:
@@ -241,10 +253,13 @@ def main():
                 return 0
             with (ROOT / "labelled_sample.csv").open(encoding="utf-8-sig", newline="") as source:
                 sample = list(csv.DictReader(source))
-            with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as db:
-                batch = [(row["comment_id"], db.execute(
-                    "SELECT comment_text FROM comments WHERE comment_id=?", (row["comment_id"],)
-                ).fetchone()[0]) for row in sample]
+            if args.mode == "benchmark":
+                batch = [(row["comment_id"], comment_text(row["comment_text"])) for row in sample]
+            else:
+                with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as db:
+                    batch = [(row["comment_id"], db.execute(
+                        "SELECT comment_text FROM comments WHERE comment_id=?", (row["comment_id"],)
+                    ).fetchone()[0]) for row in sample]
             stats.remaining = len(batch)
             results = gemini.classify(batch, stats)
             payload = [{**item, "id": comment_id, "input_hash": digest(text)}
@@ -253,14 +268,14 @@ def main():
             path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
             stats.succeeded = len(results)
             stats.remaining = 0
-            print(f"Gemini pilot saved to {path}. Existing labels preserved.")
+            print(f"Gemini predictions saved to {path}. Existing labels preserved.")
             pilot_report(path)
     except RuntimeError as exc:
         stats.failed = stats.remaining
         print(str(exc))
         return 1
     finally:
-        if args.mode == "pilot":
+        if args.mode in {"pilot", "benchmark"}:
             print(stats)
     return 0
 
