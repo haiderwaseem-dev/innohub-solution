@@ -2,6 +2,21 @@
 
 A Python and SQLite pipeline for the WEFRA LIFE Innovation Hub case. The fictional German and English comments came from the two CSV deliveries supplied in the case archive. The project imports those exports, enriches ingredients with openFDA reaction counts, and uses Gemini for new or changed comment text. The delivered dataset retains its previously verified Codex labels.
 
+## Project layout
+
+| Location | Contents |
+| --- | --- |
+| `main.py` | Entry point for processing one delivery. |
+| `innohub/` | Python implementation for ingestion, classification, enrichment, reporting and the watcher. |
+| `innohub/sql/`, `innohub/prompts/`, `innohub/templates/` | Database schemas, the classification prompt and the dashboard template. |
+| `data/delivery_1/`, `data/delivery_2/` | Original CSV deliveries. |
+| `data/reference/`, `data/checkpoints/` | Labelled evaluation sample, saved classifications and the openFDA snapshot. |
+| `docs/` | [AI log](docs/AI_LOG.md) and [Bonus A evaluation](docs/BONUS_A.md). |
+| `tests/` | Automated pipeline tests. |
+| `docker/`, `compose.yaml` | Worker build files and the runnable Compose configuration. |
+| `incoming/`, `storage/` | Local runtime folders for new deliveries and the SQLite database. |
+| `output/`, `docker-output/` | Generated dashboards, CSVs and evaluation results. |
+
 ## Run it
 
 Use Python 3.10 or later. Install the [Google Gen AI SDK](https://googleapis.github.io/python-genai/) with `python -m pip install -r requirements.txt`. Set `GEMINI_API_KEY` in the ignored project-local `.env`. Optionally set `GEMINI_MODEL` there. The default is `gemini-3.1-flash-lite`. Use a project with free-tier access and billing disabled. The pipeline does not modify billing.
@@ -13,17 +28,17 @@ For a fresh run, process the deliveries in order.
 ```powershell
 python main.py data/delivery_1 --ingest-only
 python main.py data/delivery_2 --ingest-only
-python direct.py save data/direct_labels.json
-python research.py
+python -m innohub.direct_labels save data/checkpoints/direct_labels.json
+python -m innohub.research
 ```
 
-Open `output/index.html` for the review queue and openFDA comparison, or `output/research_results.html` for charts and evaluation. The database is `campaigns.sqlite3`. The five-field case export is `output/classified_comments.csv`. The enriched export `output/classified_comments_full.csv` adds original and normalized comment text, source and linked post IDs, campaign and product IDs and names, platform, author, timestamps and likes. Original text is resolved from the source CSVs under `data/`. The concise report is `output/research_report.md`.
+Open `output/index.html` for the review queue and openFDA comparison, or `output/research_results.html` for charts and evaluation. The local SQLite database is `storage/campaigns.sqlite3`. The five-field case export is `output/classified_comments.csv`. The enriched export `output/classified_comments_full.csv` adds original and normalized comment text, source and linked post IDs, campaign and product IDs and names, platform, author, timestamps and likes. Original text is resolved from the source CSVs under `data/`. The concise report is `output/research_report.md`.
 
 Pass a future delivery folder to `main.py`. A later folder may omit parent tables already loaded. Use `--skip-fda` for cached results or `--refresh-fda` to fetch updated results. A standard run fetches missing openFDA results and caches successful queries. A failed request preserves existing data. The earlier API-based implementation is saved on the local `backup/openai-api` branch.
 
-Run `python gemini_classifier.py check` for a model lookup and `python gemini_classifier.py pilot` for a separate 20-comment run. The pilot writes its labels and reference comparison to `output/` without replacing the database labels. Use [AI Studio rate limits](https://aistudio.google.com/rate-limit) to check your project's quota and current usage. The model lookup checks access and does not expose the project's quota balance.
+Run `python -m innohub.gemini_classifier check` for a model lookup and `python -m innohub.gemini_classifier pilot` for a separate 20-comment run. The pilot writes its labels and reference comparison to `output/` without replacing the database labels. Use [AI Studio rate limits](https://aistudio.google.com/rate-limit) to check your project's quota and current usage. The model lookup checks access and does not expose the project's quota balance.
 
-The verified run used one model lookup and two generation attempts to return 20 valid pilot labels. The pilot matched all three labels for 19 comparable reference comments and flagged all three reference safety cases. The other sample comment had been edited after reference labelling. Delivery 1 and both delivery 2 replays made zero generation calls because all 3,417 usable comments had valid saved labels. Use `python gemini_classifier.py pilot-report` to regenerate pilot metrics from the saved responses without an API call.
+The verified run used one model lookup and two generation attempts to return 20 valid pilot labels. The pilot matched all three labels for 19 comparable reference comments and flagged all three reference safety cases. The other sample comment had been edited after reference labelling. Delivery 1 and both delivery 2 replays made zero generation calls because all 3,417 usable comments had valid saved labels. Use `python -m innohub.gemini_classifier pilot-report` to regenerate pilot metrics from the saved responses without an API call.
 
 On a normal delivery run the classifier sends up to 20 pending comments per generation request, pacing requests at five per minute by default. Adjust with `--gemini-rpm` to match the project's limits. Temporary errors get bounded exponential retries with quota delays respected. Daily quota errors stop the run, and each validated batch is committed before the next request. Rerun the same delivery after quota resets to resume. The printed summary counts generation attempts, saved labels, comments in a failed batch, and pending comments. Existing labels are reused on unchanged text.
 
@@ -59,20 +74,20 @@ After both deliveries, the database contains 3 products, 10 campaigns, 86 posts 
 
 ## Classification and review
 
-- Codex in this conversation read and judged the existing comments directly. A more specific model identity was unavailable. Gemini uses the same criteria in `prompt.txt` and must return exactly one valid structured label per batch-local input ID. Both workflows prioritize possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
-- `python direct.py batch output/batch.csv --limit 75` retrieves pending texts. Read each full text and record a JSON array of rows in the shape `[comment_id, exact_text, topic, sentiment, side_effect_flag, reason]` using JSON Booleans. Save each reviewed batch with `python direct.py save output/batch-labels.json`, then retrieve the next batch. Identical normalized text shares a label. The review also used compact displays for highly repetitive variants, showing individual discourse prefixes and endings alongside the shared wording. All symptom details and substantive edits remained visible. Some grouped checkpoints covered more than 100 linked IDs. Codex chose the labels and reasons. Python verified source text, labels and Booleans, then wrote each batch transactionally.
-- A changed normalized text invalidates its previous model label inside the import transaction. Updates only to metadata preserve the label. The case checkpoint in `data/direct_labels.json` represents the supplied final versions. For new deliveries, use the pending-text workflow above.
+- Codex in this conversation read and judged the existing comments directly. A more specific model identity was unavailable. Gemini uses the same criteria in `innohub/prompts/classification.txt` and must return exactly one valid structured label per batch-local input ID. Both workflows prioritize possible harm even if the comment praises the product, suggests another cause or avoids naming a symptom directly.
+- `python -m innohub.direct_labels batch output/batch.csv --limit 75` retrieves pending texts. Read each full text and record a JSON array of rows in the shape `[comment_id, exact_text, topic, sentiment, side_effect_flag, reason]` using JSON Booleans. Save each reviewed batch with `python -m innohub.direct_labels save output/batch-labels.json`, then retrieve the next batch. Identical normalized text shares a label. The review also used compact displays for highly repetitive variants, showing individual discourse prefixes and endings alongside the shared wording. All symptom details and substantive edits remained visible. Some grouped checkpoints covered more than 100 linked IDs. Codex chose the labels and reasons. Python verified source text, labels and Booleans, then wrote each batch transactionally.
+- A changed normalized text invalidates its previous model label inside the import transaction. Updates only to metadata preserve the label. The case checkpoint in `data/checkpoints/direct_labels.json` represents the supplied final versions. For new deliveries, use the pending-text workflow above.
 - Pending and missing-text comments enter the review queue without contributing to the count of model-flagged side effects. The CSV excludes pending rows and explicitly describes the missing-text rows using `other`, `neutral` and `false` as placeholders. The report shows classification coverage and flags an incomplete run.
 - OpenFDA aggregates `patient.reaction.reactionmeddrapt.exact` for reports matching `patient.drug.openfda.substance_name.exact`. Strip the strengths and search both diphenhydramine and diphenhydramine hydrochloride for the HCl label. The report shows the top ten terms, their counts and the FDA dataset date. Reports may list multiple drugs and reactions and cannot establish causation or incidence. [openFDA documentation](https://open.fda.gov/apis/drug/event/)
 
 ## Bonus B · Watch for new deliveries
 
-Run `python watch.py incoming` from the project folder and leave it running. It uses the same database and outputs as `main.py`. On a fresh checkout, add `--bootstrap-case` to restore both supplied deliveries, the saved labels and the cached openFDA counts before watching.
+Run `python -m innohub.watcher incoming` from the project folder and leave it running. It uses the same database and outputs as `main.py`. On a fresh checkout, add `--bootstrap-case` to restore both supplied deliveries, the saved labels and the cached openFDA counts before watching.
 
 Copy each complete delivery to a staging folder, then move the folder into `incoming/` on the same filesystem. The watcher scans every five seconds and waits until two consecutive scans see the same CSV contents. It records a successful folder and content fingerprint in the database. A restart skips completed folders and resumes any interrupted ones. If processing fails, the watcher retries after five minutes. Successful Gemini batches are already checkpointed. Use one watcher per database.
 
 ```powershell
-python watch.py incoming --bootstrap-case
+python -m innohub.watcher incoming --bootstrap-case
 ```
 
 I chose a polling watcher so the same command works on Windows and against a Docker bind mount without a separate automation service.
@@ -87,10 +102,10 @@ The worker, PostgreSQL schema, dataset bootstrap, watcher and report generation 
 
 ## Verification and bonus evaluation
 
-[Bonus A report](BONUS_A.md) records the separate Gemini benchmark on all 20 reference texts, with agreement by field, safety errors and sample limitations.
+[Bonus A report](docs/BONUS_A.md) records the separate Gemini benchmark on all 20 reference texts, with agreement by field, safety errors and sample limitations.
 
-Run `python -m unittest -v` to verify direct-label import, stale-text rejection, delivery replay, Gemini response validation and checkpointing. Run `python research.py` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
+Run `python -m unittest -v` to verify direct-label import, stale-text rejection, delivery replay, Gemini response validation and checkpointing. Run `python -m innohub.research` to validate completeness, reason length, allowed labels, Boolean flags, text digests and SQLite integrity, and reconcile all report counts. The full CSV and research statistics cover 3,417 usable comments.
 
-Run `python evaluate.py` to compare with the supplied reference sample. It prints agreement, side-effect recall and reasons for any disagreements. One of the 20 sample comments was edited in delivery 2 and is excluded from the comparison. The labelled file was present in the workspace, so the comparison is descriptive. Direct labels may vary on another run, especially for ambiguous sarcasm or missing context.
+Run `python -m innohub.evaluate` to compare with the supplied reference sample. It prints agreement, side-effect recall and reasons for any disagreements. One of the 20 sample comments was edited in delivery 2 and is excluded from the comparison. The labelled file was present in the workspace, so the comparison is descriptive. Direct labels may vary on another run, especially for ambiguous sarcasm or missing context.
 
 With more time I would have a human reviewer label a larger sample enriched for ambiguous safety signals, add a separate recall-focused pass over model negatives, track adjudication decisions, and retain full version and model provenance. The brief prioritizes recall. Measuring it on more cases and reviewing borderline negatives would help quantify and reduce misses.

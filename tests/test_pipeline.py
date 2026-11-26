@@ -5,21 +5,22 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from direct import ROOT, pending, save
-from gemini_classifier import Stats, classify_pending, validate as validate_response
-from ingest import load
-from report import publish
-from research import validate
+from innohub.direct_labels import pending, save
+from innohub.paths import CHECKPOINTS, DATA, SQL
+from innohub.gemini_classifier import Stats, classify_pending, validate as validate_response
+from innohub.ingest import load
+from innohub.report import publish
+from innohub.research import validate
 
 
 class TestPipeline(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        self.db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
-        self.first = ROOT / "data/delivery_1"
-        self.second = ROOT / "data/delivery_2"
-        self.labels = ROOT / "data/direct_labels.json"
+        self.db.executescript((SQL / "sqlite.sql").read_text(encoding="utf-8"))
+        self.first = DATA / "delivery_1"
+        self.second = DATA / "delivery_2"
+        self.labels = CHECKPOINTS / "direct_labels.json"
 
     def test_gemini_checkpoint_and_replay(self):
         load(self.db, self.first)
@@ -30,7 +31,7 @@ class TestPipeline(unittest.TestCase):
                             ("My mouth felt parched after the dose.",))
         label = {"id": "1", "topic": "side_effect", "sentiment": "negative",
                  "side_effect_flag": True, "reason": "Reports dry mouth after taking the dose."}
-        with patch("gemini_classifier.Gemini") as client:
+        with patch("innohub.gemini_classifier.Gemini") as client:
             service = client.return_value.__enter__.return_value
 
             def response(batch, stats):

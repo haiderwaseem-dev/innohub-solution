@@ -2,5 +2,6 @@ FROM python:3.13-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY *.py *.sql prompt.txt dashboard.html ./
+COPY main.py ./
+COPY innohub ./innohub
 COPY data ./data

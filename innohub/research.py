@@ -5,12 +5,12 @@ import hashlib
 import io
 import sqlite3
 from contextlib import closing, redirect_stdout
-from pathlib import Path
 
-from direct import ROOT, SENTIMENTS, TOPICS
-from evaluate import main as evaluate
-from ingest import comment_text, timestamp
-from report import cell, publish, table
+from .direct_labels import SENTIMENTS, TOPICS
+from .evaluate import main as evaluate
+from .ingest import comment_text, timestamp
+from .paths import DATA, OUTPUT, default_database
+from .report import cell, publish, table
 
 CSV_QUERY = """
 SELECT c.comment_id, c.comment_text, c.source_post_id, c.post_id,
@@ -64,7 +64,7 @@ def bars(title, rows):
 
 def original_texts():
     originals = {}
-    for source in sorted((ROOT / "data").glob("*/comments.csv")):
+    for source in sorted(DATA.glob("*/comments.csv")):
         with source.open(encoding="utf-8-sig", newline="") as target:
             for row in csv.DictReader(target):
                 text = row["comment_text"]
@@ -194,6 +194,6 @@ See [browser report](research_results.html) for charts and campaign-level counts
 
 
 if __name__ == "__main__":
-    with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as database:
-        total, flags = generate(database, ROOT / "output")
+    with closing(sqlite3.connect(default_database())) as database:
+        total, flags = generate(database, OUTPUT)
         print(f"Verified {total} classifications and {flags} safety flags.")

@@ -13,7 +13,7 @@ Gemini 3.1 Flash-Lite matched the reference topic, sentiment and safety flag on 
 
 ## Method
 
-I sent the comment texts from `labelled_sample.csv` to Gemini in one request using the production prompt, structured schema, identifier redaction and response validation. Gemini received batch-local IDs and comment text. The reference labels stayed local until scoring. The run returned 20 valid predictions in one generation attempt. It saved predictions and metrics separately from the production database.
+I sent the comment texts from `data/reference/labelled_sample.csv` to Gemini in one request using the production prompt, structured schema, identifier redaction and response validation. Gemini received batch-local IDs and comment text. The reference labels stayed local until scoring. The run returned 20 valid predictions in one generation attempt. It saved predictions and metrics separately from the production database.
 
 The earlier pilot used the current database text. Its strict comparison covered 19 of 20 rows because CM001235 had different wording and an added heart emoticon. Both versions express a complaint about greasiness and limited effect. Gemini assigned both the same labels. The benchmark used the reference version and scored all 20 rows.
 
@@ -25,4 +25,4 @@ Three safety-positive examples provide limited evidence about recall. The next e
 
 ## Reproduce
 
-Run `python gemini_classifier.py benchmark` for a new inference run. If the predictions already exist, run `python gemini_classifier.py benchmark-report` to recalculate scores locally. The outputs are `output/gemini_benchmark.json` and `output/gemini_benchmark_evaluation.json`.
+Run `python -m innohub.gemini_classifier benchmark` for a new inference run. If the predictions already exist, run `python -m innohub.gemini_classifier benchmark-report` to recalculate scores locally. The outputs are `output/gemini_benchmark.json` and `output/gemini_benchmark_evaluation.json`.

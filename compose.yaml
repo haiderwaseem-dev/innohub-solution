@@ -14,7 +14,9 @@ services:
       retries: 20
 
   worker:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     init: true
     restart: unless-stopped
     depends_on:
@@ -28,7 +30,7 @@ services:
       DATABASE_URL: "dbname=innohub"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
-    command: ["python", "-u", "watch.py", "/incoming", "--output", "/reports", "--bootstrap-case"]
+    command: ["python", "-u", "-m", "innohub.watcher", "/incoming", "--output", "/reports", "--bootstrap-case"]
     volumes:
       - ./incoming:/incoming:ro
       - ./docker-output:/reports

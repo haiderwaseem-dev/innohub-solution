@@ -5,13 +5,13 @@ import os
 import tempfile
 from contextlib import contextmanager
 from html import escape
-from pathlib import Path
 from string import Template
 
-from fda import ingredient_name
+from .fda import ingredient_name
+from .paths import DASHBOARD_TEMPLATE
 
 CSV_FIELDS = ("comment_id", "topic", "sentiment", "side_effect_flag", "reason")
-DASHBOARD = Template(Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8"))
+DASHBOARD = Template(DASHBOARD_TEMPLATE.read_text(encoding="utf-8"))
 
 
 def sentiment_chart(rows):

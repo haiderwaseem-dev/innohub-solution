@@ -9,10 +9,10 @@ import sqlite3
 import time
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
 
-from direct import ROOT, SENTIMENTS, TOPICS
-from ingest import comment_text
+from .direct_labels import SENTIMENTS, TOPICS
+from .paths import OUTPUT, PROMPT, ROOT, SAMPLE, default_database
+from .ingest import comment_text
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 FIELDS = {
@@ -104,7 +104,7 @@ class Gemini:
         )
         self.api_error = errors.APIError
         self.transport_error = httpx.TransportError
-        self.prompt = (ROOT / "prompt.txt").read_text(encoding="utf-8")
+        self.prompt = PROMPT.read_text(encoding="utf-8")
         self.interval = 60 / rpm
         self.last_request = None
 
@@ -200,7 +200,7 @@ def classify_pending(db, stats, rpm=5):
 def pilot_report(path):
     import csv
 
-    with (ROOT / "labelled_sample.csv").open(encoding="utf-8-sig", newline="") as source:
+    with SAMPLE.open(encoding="utf-8-sig", newline="") as source:
         sample = {row["comment_id"]: row for row in csv.DictReader(source)}
     comparable = []
     for item in json.loads(path.read_text(encoding="utf-8")):
@@ -242,7 +242,7 @@ def main():
     args = parser.parse_args()
     stats = Stats()
     name = "gemini_benchmark" if args.mode.startswith("benchmark") else "gemini_pilot"
-    path = ROOT / "output" / f"{name}.json"
+    path = OUTPUT / f"{name}.json"
     if args.mode.endswith("-report"):
         pilot_report(path)
         return 0
@@ -252,12 +252,12 @@ def main():
                 gemini.check_model()
                 print(f"Gemini model lookup succeeded for {gemini.model} (1 metadata API call).")
                 return 0
-            with (ROOT / "labelled_sample.csv").open(encoding="utf-8-sig", newline="") as source:
+            with SAMPLE.open(encoding="utf-8-sig", newline="") as source:
                 sample = list(csv.DictReader(source))
             if args.mode == "benchmark":
                 batch = [(row["comment_id"], comment_text(row["comment_text"])) for row in sample]
             else:
-                with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as db:
+                with closing(sqlite3.connect(default_database())) as db:
                     batch = [(row["comment_id"], db.execute(
                         "SELECT comment_text FROM comments WHERE comment_id=?", (row["comment_id"],)
                     ).fetchone()[0]) for row in sample]

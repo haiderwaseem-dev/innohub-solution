@@ -2,9 +2,8 @@
 
 import os
 import sqlite3
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from .paths import SQL
 
 
 class Postgres:
@@ -37,9 +36,10 @@ class Postgres:
 def connect(path, *, initialize=True):
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
+        path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(path, timeout=30)
         if initialize:
-            db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+            db.executescript((SQL / "sqlite.sql").read_text(encoding="utf-8"))
         return db
 
     db = Postgres(dsn)
@@ -49,7 +49,7 @@ def connect(path, *, initialize=True):
         with db:
             # Serialize database initialization across the worker and manual CLI runs.
             db.execute("SELECT pg_advisory_xact_lock(719241)")
-            db.execute((ROOT / "schema_postgres.sql").read_text(encoding="utf-8"))
+            db.execute((SQL / "postgres.sql").read_text(encoding="utf-8"))
     except Exception:
         db.close()
         raise

@@ -3,21 +3,19 @@
 import csv
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
-from ingest import comment_text
-
-ROOT = Path(__file__).resolve().parent
+from .ingest import comment_text
+from .paths import SAMPLE, default_database
 
 
 def main():
-    with (ROOT / "labelled_sample.csv").open(encoding="utf-8-sig", newline="") as source:
+    with SAMPLE.open(encoding="utf-8-sig", newline="") as source:
         sample = list(csv.DictReader(source))
     fields = ("topic", "sentiment", "side_effect_flag")
     scores = dict.fromkeys(fields, 0)
     comparable = 0
     true_positive = false_negative = false_positive = 0
-    with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as db:
+    with closing(sqlite3.connect(default_database())) as db:
         for label in sample:
             result = db.execute("""
                 SELECT c.comment_text, a.topic, a.sentiment, a.side_effect_flag, a.reason

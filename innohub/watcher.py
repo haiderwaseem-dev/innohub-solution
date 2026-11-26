@@ -10,9 +10,10 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from database import ROOT, connect
-from ingest import TABLE_COLUMNS
-from report import publish
+from .database import connect
+from .ingest import TABLE_COLUMNS
+from .paths import CHECKPOINTS, DATA, OUTPUT, ROOT, default_database
+from .report import publish
 
 
 def fingerprint(folder):
@@ -67,7 +68,7 @@ class Watcher:
             with closing(connect(self.args.db, initialize=False)) as db:
                 publish(db, self.args.output)
             return
-        snapshot = json.loads((ROOT / "data/openfda_snapshot.json").read_text(encoding="utf-8"))
+        snapshot = json.loads((CHECKPOINTS / "openfda_snapshot.json").read_text(encoding="utf-8"))
         with closing(connect(self.args.db, initialize=False)) as db, db:
             db.executemany("""
                 INSERT INTO fda_queries VALUES (?, ?, ?, ?) ON CONFLICT(ingredient) DO NOTHING
@@ -77,8 +78,8 @@ class Watcher:
                 ON CONFLICT(ingredient, rank) DO NOTHING
             """, snapshot["reactions"])
         flags = ("--ingest-only", "--skip-fda")
-        if not self.run_delivery(ROOT / "data/delivery_1", *flags) or not self.run_delivery(
-            ROOT / "data/delivery_2", *flags, "--seed-labels", ROOT / "data/direct_labels.json"
+        if not self.run_delivery(DATA / "delivery_1", *flags) or not self.run_delivery(
+            DATA / "delivery_2", *flags, "--seed-labels", CHECKPOINTS / "direct_labels.json"
         ):
             raise RuntimeError("Case bootstrap failed.")
         self.record("@case", "v1")
@@ -114,8 +115,8 @@ class Watcher:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("incoming", type=Path)
-    parser.add_argument("--db", type=Path, default=ROOT / "campaigns.sqlite3")
-    parser.add_argument("--output", type=Path, default=ROOT / "output")
+    parser.add_argument("--db", type=Path, default=default_database())
+    parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--interval", type=float, default=5)
     parser.add_argument("--retry-seconds", type=float, default=300)
     parser.add_argument("--skip-fda", action="store_true")

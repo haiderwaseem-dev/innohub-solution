@@ -8,9 +8,9 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from report import publish
+from .paths import OUTPUT, default_database
+from .report import publish
 
-ROOT = Path(__file__).resolve().parent
 TOPICS = {"effect", "side_effect", "price_availability", "usage_question", "other", "spam"}
 SENTIMENTS = {"positive", "neutral", "negative"}
 
@@ -60,7 +60,7 @@ def main():
     ingest = modes.add_parser("save")
     ingest.add_argument("file", type=Path)
     args = parser.parse_args()
-    with closing(sqlite3.connect(ROOT / "campaigns.sqlite3")) as db:
+    with closing(sqlite3.connect(default_database())) as db:
         db.execute("PRAGMA foreign_keys=ON")
         if args.mode == "batch":
             with args.file.open("w", encoding="utf-8", newline="") as target:
@@ -69,7 +69,7 @@ def main():
                 writer.writerows(pending(db, args.limit))
         else:
             print(f"Saved {save(db, args.file)} classifications.")
-            publish(db, ROOT / "output")
+            publish(db, OUTPUT)
 
 
 if __name__ == "__main__":
