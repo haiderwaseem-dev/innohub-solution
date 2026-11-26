@@ -83,7 +83,7 @@ From the project folder, run `docker compose up` with Docker Engine and the Comp
 
 Compose reads `GEMINI_API_KEY` and optional `GEMINI_MODEL` from the project `.env` for future unclassified text. The included case can start from its saved data without Gemini calls. You can set `POSTGRES_PASSWORD` before first startup to override the local demo password.
 
-The worker, PostgreSQL schema, dataset bootstrap, watcher and report generation were exercised against a real PostgreSQL 18 instance. Docker Engine and Compose were unavailable on the verification host, so the container startup itself was not exercised there.
+The worker, PostgreSQL schema, dataset bootstrap, watcher and report generation were tested against PostgreSQL 18. The Docker Compose stack was also verified on Windows after Docker Desktop was installed. All three services started, the dashboard returned HTTP 200, and the PostgreSQL container held 3,464 comments, 3,417 classifications and 30 openFDA reaction records.
 
 ## Verification and bonus evaluation
 
