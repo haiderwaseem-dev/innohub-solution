@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Comment Insights</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#25223a; --mute:#666177; --line:#e6e0ee; --surface:#fff;
+  --bg:#f7f5fa; --purple:#5839a5; --green:#287d6b; --grey:#b8acda;
+  --red:#ba5262; --unclassified:#dbd6e5;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+[hidden] {display:none!important}
+a {color:inherit}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible {
+  outline:3px solid #9c76ed;outline-offset:3px
+}
+.shell {width:min(1320px,calc(100% - 64px));margin:auto}
+.site-header {background:#211831;color:#fff;border-bottom:1px solid #443856}
+.top {display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:72px}
+.brand {display:flex;align-items:center;gap:.7rem;font-size:1rem;font-weight:750;text-decoration:none;white-space:nowrap}
+.brand-mark {display:inline-grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#bda4f7}
+.brand-mark i {width:12px;height:12px;border:2px solid #291b40;border-radius:3px;transform:rotate(45deg)}
+nav {display:flex;align-items:center;gap:1.35rem;font-size:.875rem}
+nav a {text-decoration:none;color:#ede5f9}
+nav a:hover {color:#fff;text-decoration:underline}
+.action {display:inline-flex;align-items:center;gap:.55rem;color:#281b3f;background:#eee4ff;
+  font-weight:750;text-decoration:none;padding:.62rem .9rem;border-radius:9px;white-space:nowrap}
+.action:hover {background:white}
+.hero {background:radial-gradient(ellipse at 88% 0%,#5a3c85 0%,transparent 57%),
+  linear-gradient(115deg,#271b3b,#362650);color:white;padding:2.15rem 0 3.5rem}
+.hero h1 {margin:0;font-size:clamp(2.15rem,5vw,3.6rem);font-weight:740;letter-spacing:-.065em;line-height:1.04}
+.hero p {margin:.75rem 0 0;color:#e4d9f0;font-size:1rem}
+main {padding-bottom:3rem}
+.metrics {position:relative;margin-top:-1.55rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.metric,.panel {background:var(--surface);border:1px solid var(--line);border-radius:15px}
+.metric {display:grid;gap:.18rem;padding:1rem 1.14rem;box-shadow:0 5px 15px #2c15490a}
+.metric>span {font-weight:700;color:#4b465d;font-size:.88rem}
+.metric>strong {font-size:2rem;line-height:1.2;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.metric small,.muted,small {color:var(--mute)}
+.metric.highlight {border-color:#f1ccd2;background:#fff7f8}
+.metric.highlight strong {color:#963446}
+.notice {background:#fff3d7;border:1px solid #efd790;border-radius:10px;padding:.8rem 1rem;margin:1rem 0 0}
+.overview {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(285px,1fr);gap:16px;margin:1rem 0}
+.panel {padding:1.23rem;min-width:0;scroll-margin-top:1rem}
+.panel h2 {margin:0;font-size:1.32rem;letter-spacing:-.025em;line-height:1.2}
+.panel p {margin:.42rem 0 .9rem;color:var(--mute);font-size:.89rem}
+.legend {display:flex;gap:.35rem .8rem;flex-wrap:wrap;margin:0 0 .75rem;padding:0;list-style:none;color:var(--mute);font-size:.77rem}
+.legend li {display:flex;align-items:center;gap:.3rem}
+.legend i {width:.65rem;height:.65rem;border-radius:3px}
+.positive {background:var(--green)} .neutral {background:var(--grey)}
+.negative {background:var(--red)} .unclassified {background:var(--unclassified)}
+.campaign {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 2.9rem;gap:.65rem;
+  align-items:center;min-height:31px;font-size:.8rem;border-top:1px solid #f0ecf5}
+.campaign>strong {text-align:right;font-size:.78rem;font-variant-numeric:tabular-nums}
+.bar {display:flex;align-items:stretch;height:10px;background:#f0edf5;border-radius:4px;overflow:hidden}
+.bar span {min-width:0}
+.campaign-detail {margin-top:.65rem;color:var(--purple);font-size:.8rem}
+.campaign-detail summary {cursor:pointer;font-weight:650;margin-bottom:.45rem}
+.campaign-detail table {min-width:525px;color:var(--ink)}
+.products {display:grid;gap:.56rem}
+.product-card {background:#faf8fd;border:1px solid #ede7f5;border-radius:11px;padding:.65rem .8rem}
+.product-header {display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+.product-card h3 {margin:0;font-size:.96rem}
+.product-card p {margin:.12rem 0;color:var(--mute);font-size:.78rem}
+.flag-count {text-align:right;color:#963446}
+.flag-count strong {display:block;font-size:1.23rem;line-height:1.15}
+.flag-count span {font-size:.7rem}
+.product-card summary {cursor:pointer;color:var(--purple);font-size:.78rem;font-weight:650;margin-top:.34rem}
+.product-card ul {list-style:none;padding:0;margin:.5rem 0}
+.product-card li {display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;border-top:1px solid var(--line);padding:.26rem 0}
+.queue-header {display:flex;justify-content:space-between;gap:1rem;align-items:flex-start}
+.queue-count {color:var(--purple);background:#f0e9fc;border-radius:99px;font-weight:750;padding:.32rem .7rem}
+.filters {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(145px,1fr) minmax(145px,1fr);gap:.7rem;margin:.9rem 0}
+label {display:grid;gap:.23rem;color:var(--mute);font-size:.81rem;font-weight:650}
+input,select,button {font:inherit;color:var(--ink)}
+input,select {width:100%;min-height:40px;background:white;border:1px solid #dcd4e8;border-radius:8px;padding:.42rem .65rem}
+.scroll {overflow:auto;border:1px solid var(--line);border-radius:10px}
+table {width:100%;border-collapse:collapse;font-size:.86rem;min-width:650px}
+th,td {text-align:left;vertical-align:top;padding:.72rem .74rem;border-bottom:1px solid var(--line)}
+th {background:#f8f5fc;color:#554c68;font-size:.75rem;white-space:nowrap}
+td {overflow-wrap:anywhere}
+td:nth-child(2) {width:43%}
+tr:last-child td {border-bottom:0}
+tbody tr:hover {background:#fbf9fe}
+.badge {display:inline-block;font-size:.73rem;font-weight:750;padding:.22rem .48rem;border-radius:6px;white-space:nowrap}
+.flagged {color:#8e293e;background:#fce7eb}
+.missing {color:#775213;background:#fff1ce}
+.pending {color:#54398c;background:#eee7fa}
+.subline {display:block;margin-top:.24rem;color:var(--mute);font-size:.76rem}
+.paging {display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:.8rem;color:var(--mute);font-size:.83rem}
+.paging>div {display:flex;gap:.35rem;align-items:center}
+button {background:white;border:1px solid #dcd4e8;border-radius:7px;padding:.37rem .6rem;cursor:pointer}
+button:hover:not(:disabled) {background:#f4edfe}
+button:disabled {opacity:.48;cursor:default}
+@media(max-width:900px) {
+  .shell {width:calc(100% - 36px)}
+  .overview {grid-template-columns:1fr}
+  .products {grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+}
+@media(max-width:650px) {
+  .shell {width:calc(100% - 24px)}
+  .top {flex-wrap:wrap;padding:.7rem 0;gap:.65rem}
+  nav {order:3;width:100%;gap:.8rem;font-size:.8rem}
+  .hero {padding:1.65rem 0 2.85rem}
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .metric {padding:.8rem}
+  .metric>strong {font-size:1.7rem}
+  .panel {padding:.85rem}
+  .products {grid-template-columns:1fr}
+  .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .filters label:first-child {grid-column:1 / -1}
+  .campaign {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 2.25rem;gap:.35rem}
+}
+</style>
+</head>
+<body id="top">
+<header class="site-header">
+  <div class="shell top">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i></span>InnoHub</a>
+    <nav aria-label="Dashboard sections">
+      <a href="#sentiment">Campaign sentiment</a><a href="#products">Product safety</a><a href="#review">Review queue</a>
+    </nav>
+    <a class="action" href="classified_comments.csv" download><span aria-hidden="true">↓</span> Download CSV</a>
+  </div>
+</header>
+<div class="hero">
+  <div class="shell"><h1>Campaign Comment Insights</h1><p>Campaign sentiment and possible side effects across the imported comments.</p></div>
+</div>
+<main class="shell">
+  <div class="metrics">$cards</div>
+  $status
+  <div class="overview">
+    <section class="panel" id="sentiment">
+      <h2>Sentiment by campaign</h2>
+      <p>Each bar shows the sentiment mix. Totals are shown at right.</p>
+      <ul class="legend">
+        <li><i class="positive"></i>Positive</li><li><i class="neutral"></i>Neutral</li>
+        <li><i class="negative"></i>Negative</li><li><i class="unclassified"></i>Unclassified</li>
+      </ul>
+      $campaigns
+      <details class="campaign-detail"><summary>View exact sentiment counts</summary>$campaign_table</details>
+    </section>
+    <section class="panel" id="products">
+      <h2>Product safety</h2>
+      <p>openFDA counts reports that list the ingredient. The counts cannot establish causation or incidence.</p>
+      <div class="products">$products</div>
+    </section>
+  </div>
+  <section class="panel" id="review">
+    <div class="queue-header">
+      <div><h2>Needs human review</h2><p>Review possible side effects and comments with missing text or pending labels.</p></div>
+      <span class="queue-count">$review_count</span>
+    </div>
+    <div class="filters" hidden>
+      <label>Search the queue<input id="search" type="search" placeholder="Comment, ID or campaign"></label>
+      <label>Review status<select id="status"><option value="">All statuses</option>
+        <option>Possible side effect</option><option>Missing text</option><option>Awaiting model</option>
+      </select></label>
+      <label>Product<select id="product"><option value="">All products</option></select></label>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Comments that need human review">
+      <table>
+        <thead><tr><th scope="col">Review status</th><th scope="col">Comment and reason</th>
+          <th scope="col">Product and campaign</th><th scope="col">Post and platform</th></tr></thead>
+        <tbody>$review<tr id="empty" hidden><td colspan="4">No comments match.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="paging" hidden>
+      <span id="results" aria-live="polite"></span>
+      <div><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></div>
+    </div>
+  </section>
+</main>
+<script>
+const rows = [...document.querySelectorAll("[data-review-row]")];
+const search = document.querySelector("#search");
+const status = document.querySelector("#status");
+const product = document.querySelector("#product");
+const prev = document.querySelector("#prev");
+const next = document.querySelector("#next");
+const results = document.querySelector("#results");
+const empty = document.querySelector("#empty");
+const pageSize = 8;
+let page = 0;
+const products = [...new Set(rows.map(row => row.dataset.product))].sort();
+for (const name of products) product.add(new Option(name === "—" ? "Unlinked product" : name, name));
+
+function displayPage() {
+  const query = search.value.trim().toLocaleLowerCase();
+  const filtered = rows.filter(row =>
+    (!status.value || row.dataset.status === status.value) &&
+    (!product.value || row.dataset.product === product.value) &&
+    (!query || row.textContent.toLocaleLowerCase().includes(query))
+  );
+  const start = page * pageSize;
+  const visible = new Set(filtered.slice(start, start + pageSize));
+  for (const row of rows) row.hidden = !visible.has(row);
+  empty.hidden = filtered.length > 0;
+  prev.disabled = page === 0;
+  next.disabled = start + pageSize >= filtered.length;
+  results.textContent = filtered.length ? (start + 1) + "–" + Math.min(start + pageSize, filtered.length)
+    + " of " + filtered.length.toLocaleString() + " comments" : "0 comments";
+}
+
+for (const field of [search, status, product]) {
+  field.addEventListener(field === search ? "input" : "change", () => { page = 0; displayPage(); });
+}
+prev.addEventListener("click", () => { page -= 1; displayPage(); });
+next.addEventListener("click", () => { page += 1; displayPage(); });
+document.querySelector(".filters").hidden = false;
+document.querySelector(".paging").hidden = false;
+displayPage();
+</script>
+</body>
+</html>

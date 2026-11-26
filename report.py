@@ -5,10 +5,67 @@ import os
 import tempfile
 from contextlib import contextmanager
 from html import escape
+from pathlib import Path
+from string import Template
 
 from fda import ingredient_name
 
 CSV_FIELDS = ("comment_id", "topic", "sentiment", "side_effect_flag", "reason")
+DASHBOARD = Template(Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8"))
+
+
+def sentiment_chart(rows):
+    bars = []
+    for name, total, positive, neutral, negative, unclassified in rows:
+        segments = []
+        for label, count in (("positive", positive), ("neutral", neutral),
+                             ("negative", negative), ("unclassified", unclassified)):
+            if count:
+                segments.append(f'<span class="{label}" style="flex:{count}" title="{label.title()} · {count:,}"></span>')
+        summary = f"{positive:,} positive, {neutral:,} neutral, {negative:,} negative, {unclassified:,} unclassified"
+        bars.append(
+            f'<div class="campaign"><span>{cell(name)}</span>'
+            f'<div class="bar" role="img" aria-label="{summary}">{"".join(segments)}</div>'
+            f'<strong>{total:,}</strong></div>'
+        )
+    return "".join(bars) or '<p class="muted">No campaigns imported.</p>'
+
+
+def product_cards(rows):
+    cards = []
+    for product, ingredient, flagged, unclassified, reactions, source_date in rows:
+        reaction_rows = "".join(
+            f"<li><span>{cell(term.title())}</span><strong>{count:,}</strong></li>"
+            for term, count in reactions
+        )
+        detail = (
+            f'<details><summary>View {len(reactions)} openFDA reactions</summary>'
+            f'<ul>{reaction_rows}</ul><small>Source date {cell(source_date)}</small></details>'
+            if reactions else f'<small>{"No matching openFDA reports" if source_date else "openFDA data unavailable"}</small>'
+        )
+        cards.append(f"""
+        <article class="product-card">
+          <div class="product-header"><div><h3>{cell(product)}</h3><p>{cell(ingredient)}</p></div>
+          <div class="flag-count"><strong>{flagged:,}</strong><span>Flagged</span></div></div>
+          {f'<small>{unclassified:,} unclassified</small>' if unclassified else ''}
+          {detail}
+        </article>""")
+    return "".join(cards) or '<p class="muted">No products imported.</p>'
+
+
+def review_table(rows):
+    badge_classes = {"Possible side effect": "flagged", "Missing text": "missing", "Awaiting model": "pending"}
+    output = []
+    for cid, status, post, platform, campaign, product, comment, reason in rows:
+        output.append(f"""
+          <tr data-review-row data-status="{cell(status)}" data-product="{cell(product)}">
+            <td><span class="badge {badge_classes[status]}">{cell(status)}</span>
+                <span class="subline">{cell(cid)}</span></td>
+            <td>{cell(comment)}<span class="subline">{cell(reason) if reason else ''}</span></td>
+            <td><strong>{cell(product)}</strong><span class="subline">{cell(campaign)}</span></td>
+            <td>{cell(post)}<span class="subline">{cell(platform)}</span></td>
+          </tr>""")
+    return "".join(output)
 
 
 @contextmanager
@@ -91,10 +148,8 @@ def publish(db, output):
         reactions = db.execute(
             "SELECT reaction, report_count FROM fda_reactions WHERE ingredient = ? ORDER BY rank", (ingredient,)
         ).fetchall()
-        terms = "\n".join(f"{term.title()} ({reports:,})" for term, reports in reactions)
-        if query:
-            terms = (terms or "No matching reports") + f"\nSource date: {(query[0] or query[1])[:10]}"
-        product_rows.append((product, label, count, unclassified, terms or "Unavailable"))
+        source_date = (query[0] or query[1])[:10] if query else None
+        product_rows.append((product, label, count, unclassified, reactions, source_date))
 
     review = db.execute("""
         SELECT c.comment_id,
@@ -107,13 +162,15 @@ def publish(db, output):
         LEFT JOIN posts p USING (post_id) LEFT JOIN campaigns ca USING (campaign_id)
         LEFT JOIN products pr USING (product_id)
         WHERE a.side_effect_flag = 1 OR a.comment_id IS NULL
-        ORDER BY a.side_effect_flag DESC, (c.comment_text IS NULL) DESC, c.comment_id
+        ORDER BY coalesce(a.side_effect_flag, 0) DESC, (c.comment_text IS NULL) DESC, c.comment_id
     """).fetchall()
     cards = "".join(
-        f'<div><strong>{value:,}</strong><span>{label}</span></div>'
-        for label, value in [
-            ("Comments", total), ("Model-labelled", labelled), ("Possible side effects", flagged),
-            ("Awaiting model", pending), ("Missing text", missing), ("Unlinked posts", orphans),
+        f'<article class="metric {tone}"><span>{label}</span><strong>{value:,}</strong><small>{detail}</small></article>'
+        for label, value, detail, tone in [
+            ("Total comments", total, f"{missing:,} with missing text", ""),
+            ("Model-labelled", labelled, f"{pending:,} awaiting classification", ""),
+            ("Possible side effects", flagged, f"{flagged / labelled:.1%} of labelled comments" if labelled else "No labels yet", "highlight"),
+            ("Needs human review", len(review), f"{orphans:,} unlinked posts across all comments", ""),
         ]
     )
     status = (
@@ -122,41 +179,9 @@ def publish(db, output):
         if pending else ""
     )
     with output_file(output / "index.html") as target:
-        target.write(f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Campaign Comment Insights</title>
-<style>
-* {{box-sizing:border-box}}
-body {{margin:0;background:#f4f7f8;color:#172733;font:16px/1.5 system-ui,sans-serif}}
-header {{background:#092d3a;color:white;padding:2.5rem max(1.25rem,calc((100% - 1300px)/2))}}
-h1,h2 {{line-height:1.2;margin:0 0 1rem}}
-nav {{display:flex;gap:1rem;flex-wrap:wrap}}
-nav a {{color:#d0f3ed}}
-main {{max-width:1340px;margin:auto;padding:1.4rem 1.25rem 3rem}}
-section,.stats>div {{background:white;border:1px solid #d7e3e7;border-radius:.75rem;padding:1.25rem}}
-section {{margin-top:1rem}}
-.stats {{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.65rem}}
-.stats strong,.stats span {{display:block}}
-.stats strong {{font-size:1.65rem;color:#0e665e}}
-.notice {{padding:.85rem 1rem;background:#fff1cd;border-radius:.5rem}}
-.scroll {{overflow-x:auto}}
-table {{width:100%;border-collapse:collapse;font-size:.9rem}}
-th,td {{text-align:left;vertical-align:top;padding:.6rem;border-bottom:1px solid #dbe4e7}}
-th {{background:#e9f2f3}}
-td {{white-space:pre-line;overflow-wrap:anywhere}}
-a {{color:#08695e}}
-</style></head><body>
-<header><h1>Campaign Comment Insights</h1>
-<nav aria-label="Report sections"><a href="#sentiment">Campaign sentiment</a>
-<a href="#products">Product safety</a><a href="#review">Review queue</a>
-<a href="classified_comments.csv" download>Download CSV</a></nav></header>
-<main>{status}<div class="stats">{cards}</div>
-<section id="sentiment"><h2>Sentiment by campaign</h2>
-{table(("Campaign","Comments","Positive","Neutral","Negative","Unclassified"), sentiment)}</section>
-<section id="products"><h2>Possible side effects by product</h2>
-<p>OpenFDA counts reactions in reports that list the ingredient. The reports cannot establish causation or incidence.</p>
-{table(("Product","Ingredient","Flagged comments","Unclassified","Top openFDA reactions"), product_rows)}</section>
-<section id="review"><h2>Needs human review ({len(review):,})</h2>
-<p>The queue includes model flags, missing text and comments awaiting classification. Unlinked comments retain their source post ID.</p>
-{table(("Comment ID","Review status","Post ID","Platform","Campaign","Product","Comment","Model reason"), review)}
-</section></main></body></html>""")
+        target.write(DASHBOARD.substitute(
+            status=status, cards=cards, campaigns=sentiment_chart(sentiment),
+            campaign_table=table(("Campaign", "Total", "Positive", "Neutral", "Negative", "Unclassified"), sentiment),
+            products=product_cards(product_rows), review=review_table(review),
+            review_count=f"{len(review):,}",
+        ))
