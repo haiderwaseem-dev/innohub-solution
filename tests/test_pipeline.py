@@ -50,6 +50,18 @@ class TestPipeline(unittest.TestCase):
             client.assert_called_once()
         self.assertEqual(validate(self.db), 3417)
 
+    def test_gemini_rejects_duplicate_comment_ids(self):
+        label = {
+            "id": "1",
+            "topic": "effect",
+            "sentiment": "positive",
+            "side_effect_flag": False,
+            "reason": "Reports that the product worked.",
+        }
+
+        with self.assertRaises(ValueError):
+            validate_response({"results": [label, label.copy()]}, {"1", "2"})    
+
     def test_gemini_response_validation(self):
         label = {"id": "1", "topic": "side_effect", "sentiment": "negative",
                  "side_effect_flag": True, "reason": "Reports nausea after use."}
